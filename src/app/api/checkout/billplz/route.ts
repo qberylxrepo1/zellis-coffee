@@ -135,10 +135,9 @@ export async function POST(request: Request) {
       )}&items=${summary}&mode=sandbox`,
       mode: "sandbox",
     });
-  } catch {
-    return NextResponse.json(
-      { error: "Unable to create checkout session." },
-      { status: 500 }
-    );
+  } catch (err) {
+    const message =
+      err instanceof Error ? err.message : "Unable to create checkout session.";
+    return NextResponse.json({ error: message }, { status: 500 });
   }
 }

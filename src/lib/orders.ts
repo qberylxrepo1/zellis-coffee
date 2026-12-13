@@ -96,6 +96,9 @@ export async function addOrder(order: StoredOrder): Promise<StoredOrder> {
       items: order.items,
     });
     if (!error) return order;
+    if (process.env.VERCEL) {
+      throw new Error(`Supabase insert failed: ${error.message}`);
+    }
   }
 
   const orders = await ensureLocalStore();
