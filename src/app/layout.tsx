@@ -13,6 +13,10 @@ export const metadata: Metadata = {
   title: "Zellis Coffee · Taman Merdeka, Melaka — Order Direct",
   description:
     "Order specialty coffee, matcha, cream crown drinks, and loaded sides directly from Zellis Coffee Taman Merdeka. Pay via Billplz FPX/Card, delivered via Lalamove or GrabExpress.",
+  icons: {
+    icon: "/icons/icon-192.png",
+    apple: "/icons/apple-touch-icon.png",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
