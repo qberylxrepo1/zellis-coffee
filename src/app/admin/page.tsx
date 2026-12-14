@@ -1,18 +1,21 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowLeft,
+  Bell,
   CheckCircle2,
   Coffee,
   Edit3,
   Eye,
   EyeOff,
+  ExternalLink,
   Lock,
   LogOut,
   Package,
   Plus,
+  Power,
   RefreshCw,
   ShoppingBag,
   Trash2,
@@ -84,16 +87,47 @@ export default function AdminPage() {
   const [uploadError, setUploadError] = useState("");
   const [savingProduct, setSavingProduct] = useState(false);
 
-  // Orders state
+  // Orders & Store settings state
   const [orders, setOrders] = useState<StoredOrder[]>([]);
   const [loading, setLoading] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(true);
+  const lastOrderCountRef = useRef<number | null>(null);
+  const [dispatchingId, setDispatchingId] = useState<string | null>(null);
+
+  const [storeOpen, setStoreOpen] = useState(true);
+  const [closedMessage, setClosedMessage] = useState(
+    "We are temporarily closed today. Please check back soon."
+  );
+  const [savingStore, setSavingStore] = useState(false);
+
+  const playOrderChime = useCallback(() => {
+    try {
+      const ctx = new window.AudioContext();
+      const now = ctx.currentTime;
+      [880, 1174.66].forEach((freq, idx) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, now + idx * 0.16);
+        gain.gain.setValueAtTime(0.18, now + idx * 0.16);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.16 + 0.35);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now + idx * 0.16);
+        osc.stop(now + idx * 0.16 + 0.35);
+      });
+    } catch {
+      // Ignore audio block before user gesture
+    }
+  }, []);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     try {
-      const [menuRes, ordersRes] = await Promise.all([
+      const [menuRes, ordersRes, storeRes] = await Promise.all([
         fetch("/api/menu", { cache: "no-store" }),
         fetch("/api/orders", { cache: "no-store" }),
+        fetch("/api/store-settings", { cache: "no-store" }),
       ]);
       if (menuRes.ok) {
         const mData = (await menuRes.json()) as { items: ManagedMenuItem[] };
@@ -101,12 +135,47 @@ export default function AdminPage() {
       }
       if (ordersRes.ok) {
         const oData = (await ordersRes.json()) as { orders: StoredOrder[] };
-        setOrders(oData.orders ?? []);
+        const nextOrders = oData.orders ?? [];
+        lastOrderCountRef.current = nextOrders.length;
+        setOrders(nextOrders);
+      }
+      if (storeRes.ok) {
+        const sData = (await storeRes.json()) as {
+          isOpen?: boolean;
+          closedMessage?: string;
+        };
+        if (typeof sData.isOpen === "boolean") setStoreOpen(sData.isOpen);
+        if (sData.closedMessage) setClosedMessage(sData.closedMessage);
       }
     } finally {
       setLoading(false);
     }
   }, []);
+
+  // 10s auto-poll for new incoming orders + chime alert
+  useEffect(() => {
+    if (!unlocked) return;
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch("/api/orders", { cache: "no-store" });
+        if (!res.ok) return;
+        const oData = (await res.json()) as { orders: StoredOrder[] };
+        const nextOrders = oData.orders ?? [];
+        if (
+          lastOrderCountRef.current !== null &&
+          nextOrders.length > lastOrderCountRef.current &&
+          soundEnabled
+        ) {
+          playOrderChime();
+        }
+        lastOrderCountRef.current = nextOrders.length;
+        setOrders(nextOrders);
+      } catch {
+        // Ignore transient poll error
+      }
+    }, 10000);
+    return () => clearInterval(timer);
+  }, [unlocked, soundEnabled, playOrderChime]);
 
   useEffect(() => {
     let active = true;
@@ -310,6 +379,47 @@ export default function AdminPage() {
     }
   }
 
+  async function handleDispatchRider(orderId: string) {
+    setDispatchingId(orderId);
+    try {
+      const res = await fetch(
+        `/api/orders/${encodeURIComponent(orderId)}/dispatch`,
+        { method: "POST" }
+      );
+      if (res.ok) {
+        const data = (await res.json()) as { order?: StoredOrder };
+        if (data.order) {
+          setOrders((prev) =>
+            prev.map((o) => (o.orderId === orderId ? data.order! : o))
+          );
+        }
+      }
+    } finally {
+      setDispatchingId(null);
+    }
+  }
+
+  async function saveStoreSettings(nextOpen: boolean) {
+    setSavingStore(true);
+    try {
+      const res = await fetch("/api/store-settings", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ isOpen: nextOpen, closedMessage }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as {
+          isOpen: boolean;
+          closedMessage: string;
+        };
+        setStoreOpen(data.isOpen);
+        setClosedMessage(data.closedMessage);
+      }
+    } finally {
+      setSavingStore(false);
+    }
+  }
+
   const filteredProducts = items.filter((item) => {
     const q = productSearch.trim().toLowerCase();
     return (
@@ -461,6 +571,59 @@ export default function AdminPage() {
       </header>
 
       <main className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
+        {/* Store Open / Emergency Close + Sound Alert Bar */}
+        <div className="mb-5 flex flex-col gap-3 rounded-2xl border border-amber-200 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-1 flex-col gap-2 sm:flex-row sm:items-center">
+            <button
+              type="button"
+              disabled={savingStore}
+              onClick={() => saveStoreSettings(!storeOpen)}
+              className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-4 py-2 text-xs font-extrabold shadow-sm transition ${
+                storeOpen
+                  ? "bg-emerald-600 text-white hover:bg-emerald-700"
+                  : "bg-red-600 text-white hover:bg-red-700"
+              }`}
+            >
+              <Power className="h-3.5 w-3.5" />
+              {storeOpen ? "Store OPEN (Click to Close)" : "Store CLOSED (Click to Open)"}
+            </button>
+            <div className="flex flex-1 gap-2">
+              <input
+                type="text"
+                value={closedMessage}
+                onChange={(e) => setClosedMessage(e.target.value)}
+                placeholder="Emergency closed message..."
+                className="w-full rounded-xl border border-amber-200 px-3 py-1.5 text-xs focus:border-[#F59E0B] focus:outline-none"
+              />
+              <button
+                type="button"
+                disabled={savingStore}
+                onClick={() => saveStoreSettings(storeOpen)}
+                className="shrink-0 rounded-xl border border-amber-200 bg-[#FEF3C7] px-3 py-1.5 text-xs font-bold text-[#3E2723] hover:bg-amber-200"
+              >
+                Save Msg
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              const next = !soundEnabled;
+              setSoundEnabled(next);
+              if (next) playOrderChime();
+            }}
+            className={`inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-bold ${
+              soundEnabled
+                ? "border-amber-200 bg-[#FEF3C7] text-[#3E2723]"
+                : "border-stone-200 bg-stone-100 text-stone-500"
+            }`}
+          >
+            <Bell className="h-3.5 w-3.5" />
+            {soundEnabled ? "10s Chime: ON" : "10s Chime: OFF"}
+          </button>
+        </div>
+
         {/* Admin Tabs */}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="inline-flex rounded-full border border-amber-200 bg-white p-1">
@@ -676,14 +839,26 @@ export default function AdminPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() =>
-                            setOrderStatus(order.orderId, "dispatched")
-                          }
-                          className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-3 py-1.5 text-[11px] font-bold text-purple-800 hover:bg-purple-100"
+                          disabled={dispatchingId === order.orderId}
+                          onClick={() => handleDispatchRider(order.orderId)}
+                          className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-3 py-1.5 text-[11px] font-bold text-purple-800 hover:bg-purple-100 disabled:opacity-50"
                         >
                           <Truck className="h-3 w-3" />
-                          Dispatch Rider
+                          {dispatchingId === order.orderId
+                            ? "Booking..."
+                            : "Dispatch Rider"}
                         </button>
+                        {order.lalamoveShareLink && (
+                          <a
+                            href={order.lalamoveShareLink}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-[#FEF3C7] px-3 py-1.5 text-[11px] font-bold text-[#3E2723]"
+                          >
+                            <ExternalLink className="h-3 w-3" />
+                            Track Rider
+                          </a>
+                        )}
                         <button
                           type="button"
                           onClick={() =>

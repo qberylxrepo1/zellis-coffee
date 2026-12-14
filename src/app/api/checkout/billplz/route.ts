@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { sendTelegramOrderAlert } from "@/lib/notify";
 import { addOrder } from "@/lib/orders";
+import { getStoreSettings } from "@/lib/store-settings";
 
 interface CheckoutItem {
   id: string;
@@ -21,6 +23,11 @@ interface CheckoutRequest {
 
 export async function POST(request: Request) {
   try {
+    const store = await getStoreSettings();
+    if (!store.isOpen) {
+      return NextResponse.json({ error: store.closedMessage }, { status: 403 });
+    }
+
     const body = (await request.json()) as CheckoutRequest;
 
     if (!body.customerName || !body.customerPhone || !body.items?.length) {
@@ -105,7 +112,7 @@ export async function POST(request: Request) {
       });
     }
 
-    await addOrder({
+    const savedOrder = await addOrder({
       orderId,
       createdAt: new Date().toISOString(),
       customerName: body.customerName,
@@ -120,6 +127,7 @@ export async function POST(request: Request) {
       status: "paid",
       items: body.items,
     });
+    await sendTelegramOrderAlert(savedOrder);
 
     // Local sandbox simulation when Billplz keys are not yet configured
     const summary = encodeURIComponent(

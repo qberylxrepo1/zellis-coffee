@@ -31,6 +31,8 @@ export interface StoredOrder {
   paymentMode: "billplz" | "sandbox";
   status: OrderStatus;
   items: StoredOrderItem[];
+  lalamoveOrderId?: string;
+  lalamoveShareLink?: string;
 }
 
 const ORDERS_FILE = path.join(process.cwd(), "data", "orders.json");
@@ -136,6 +138,8 @@ export async function updateOrderStatus(
         paymentMode: data.payment_mode as "billplz" | "sandbox",
         status: data.status as OrderStatus,
         items: (data.items ?? []) as StoredOrderItem[],
+        lalamoveOrderId: data.lalamove_order_id ?? undefined,
+        lalamoveShareLink: data.lalamove_share_link ?? undefined,
       };
     }
   }
@@ -144,6 +148,58 @@ export async function updateOrderStatus(
   const idx = orders.findIndex((o) => o.orderId === orderId);
   if (idx === -1) return null;
   orders[idx] = { ...orders[idx], status };
+  await fs.writeFile(ORDERS_FILE, JSON.stringify(orders, null, 2), "utf-8");
+  return orders[idx];
+}
+
+export async function updateOrderDispatch(
+  orderId: string,
+  lalamoveOrderId?: string,
+  lalamoveShareLink?: string
+): Promise<StoredOrder | null> {
+  const supabase = getSupabaseClient();
+  if (supabase) {
+    const { data, error } = await supabase
+      .from("orders")
+      .update({
+        status: "dispatched",
+        lalamove_order_id: lalamoveOrderId ?? null,
+        lalamove_share_link: lalamoveShareLink ?? null,
+      })
+      .eq("order_id", orderId)
+      .select("*")
+      .single();
+
+    if (!error && data) {
+      return {
+        orderId: data.order_id,
+        createdAt: data.created_at,
+        customerName: data.customer_name,
+        customerPhone: data.customer_phone,
+        customerEmail: data.customer_email ?? undefined,
+        address: data.address,
+        provider: data.provider,
+        deliveryFee: Number(data.delivery_fee),
+        subtotal: Number(data.subtotal),
+        totalMYR: Number(data.total_myr),
+        paymentMode: data.payment_mode as "billplz" | "sandbox",
+        status: data.status as OrderStatus,
+        items: (data.items ?? []) as StoredOrderItem[],
+        lalamoveOrderId: data.lalamove_order_id ?? undefined,
+        lalamoveShareLink: data.lalamove_share_link ?? undefined,
+      };
+    }
+  }
+
+  const orders = await ensureLocalStore();
+  const idx = orders.findIndex((o) => o.orderId === orderId);
+  if (idx === -1) return null;
+  orders[idx] = {
+    ...orders[idx],
+    status: "dispatched",
+    lalamoveOrderId,
+    lalamoveShareLink,
+  };
   await fs.writeFile(ORDERS_FILE, JSON.stringify(orders, null, 2), "utf-8");
   return orders[idx];
 }

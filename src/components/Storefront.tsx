@@ -101,6 +101,8 @@ function getCategoryLabel(categoryId: string): string {
 
 export default function Storefront() {
   const [menuItems, setMenuItems] = useState<LiveMenuItem[]>(MENU_ITEMS);
+  const [storeOpen, setStoreOpen] = useState<boolean>(true);
+  const [closedMessage, setClosedMessage] = useState<string>("");
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [selectedItem, setSelectedItem] = useState<MenuItem | null>(null);
@@ -177,6 +179,16 @@ export default function Storefront() {
       .then((data: { items?: LiveMenuItem[] } | null) => {
         if (data?.items?.length) {
           setMenuItems(data.items);
+        }
+      })
+      .catch(() => {});
+
+    fetch("/api/store-settings", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { isOpen?: boolean; closedMessage?: string } | null) => {
+        if (data && typeof data.isOpen === "boolean") {
+          setStoreOpen(data.isOpen);
+          setClosedMessage(data.closedMessage ?? "");
         }
       })
       .catch(() => {});
@@ -472,18 +484,18 @@ export default function Storefront() {
 
   return (
     <div id="home" className="min-h-screen flex flex-col bg-[#FFFDF5] text-[#3E2723]">
-      {/* Sticky Header (Kedai Faisal style) */}
-      <header className="sticky top-0 z-30 h-[69px] border-b border-amber-200/80 bg-[#FFFDF5]/95 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-4 px-4 sm:px-6">
-          <a href="#home" className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#3E2723] text-[#FBBF24] shadow-sm">
-              <Coffee className="h-5 w-5" />
+      {/* Sticky Header (Mobile-friendly) */}
+      <header className="sticky top-0 z-30 min-h-[60px] border-b border-amber-200/80 bg-[#FFFDF5]/95 py-2 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
+          <a href="#home" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#3E2723] text-[#FBBF24] shadow-sm sm:h-11 sm:w-11 sm:rounded-2xl">
+              <Coffee className="h-4 w-4 sm:h-5 sm:w-5" />
             </div>
-            <div>
-              <span className="block text-base font-extrabold tracking-tight text-[#3E2723] sm:text-lg">
+            <div className="min-w-0">
+              <span className="block truncate text-sm font-extrabold tracking-tight text-[#3E2723] sm:text-lg">
                 {STORE_INFO.shortName}
               </span>
-              <span className="block text-xs font-medium text-[#6D4C41]">
+              <span className="block truncate text-[11px] font-medium text-[#6D4C41] sm:text-xs">
                 Taman Merdeka, Melaka
               </span>
             </div>
@@ -504,7 +516,7 @@ export default function Storefront() {
             </a>
           </nav>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <button
               type="button"
               onClick={handleInstallApp}
@@ -517,79 +529,87 @@ export default function Storefront() {
             <button
               type="button"
               onClick={() => setIsCartOpen(true)}
-              className="inline-flex items-center gap-2 rounded-full bg-[#F59E0B] px-4 py-2 text-sm font-bold text-white shadow-sm transition hover:bg-amber-600 active:scale-95"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#F59E0B] px-3 py-1.5 text-xs font-bold text-white shadow-sm transition hover:bg-amber-600 active:scale-95 sm:gap-2 sm:px-4 sm:py-2 sm:text-sm"
             >
-              <ShoppingBag className="h-4 w-4" />
+              <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
               <span>Cart</span>
-              <span className="tabular-nums rounded-full bg-[#3E2723] px-2 py-0.5 text-xs font-extrabold text-white">
+              <span className="tabular-nums rounded-full bg-[#3E2723] px-1.5 py-0.5 text-[11px] font-extrabold text-white sm:px-2 sm:text-xs">
                 {cartCount}
               </span>
             </button>
 
             <Link
               href="/admin"
-              className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-white px-3.5 py-2 text-xs font-extrabold text-[#3E2723] shadow-sm transition hover:border-[#F59E0B] sm:text-sm"
+              className="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-extrabold text-[#3E2723] shadow-sm transition hover:border-[#F59E0B] sm:gap-1.5 sm:px-3.5 sm:py-2 sm:text-sm"
             >
-              <UserCog className="h-4 w-4 text-[#C27838]" />
+              <UserCog className="h-3.5 w-3.5 text-[#C27838] sm:h-4 sm:w-4" />
               <span>Admin</span>
             </Link>
           </div>
         </div>
       </header>
 
+      {/* Emergency Closed Store Banner */}
+      {!storeOpen && (
+        <div className="border-b border-red-200 bg-red-600 px-4 py-2.5 text-center text-xs font-bold text-white sm:text-sm">
+          Store Temporarily Closed: {closedMessage || "Back soon!"}
+        </div>
+      )}
+
       {/* Contained Hero Banner with Blackflorest CafeLatte Video */}
-      <section className="mx-auto w-full max-w-6xl px-4 pt-5 sm:px-6">
-        <div className="relative h-[340px] overflow-hidden rounded-3xl bg-[#3E2723] shadow-xl sm:h-[420px]">
+      <section className="mx-auto w-full max-w-6xl px-3 pt-4 sm:px-6 sm:pt-5">
+        <div className="relative flex min-h-[340px] items-center overflow-hidden rounded-3xl bg-[#3E2723] shadow-xl sm:h-[420px]">
           <video
             autoPlay
             loop
             muted
             playsInline
-            className="h-full w-full object-cover opacity-85"
+            className="absolute inset-0 h-full w-full object-cover opacity-85"
             src="/videos/blackflorest-banner.mp4"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#2A1814]/95 via-[#3E2723]/75 to-transparent" />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#2A1814]/95 via-[#3E2723]/80 to-[#3E2723]/30" />
 
-          <div className="absolute inset-0 flex flex-col justify-center p-6 sm:p-10">
+          <div className="relative z-10 flex flex-col justify-center p-5 py-7 sm:p-10">
             <div className="max-w-2xl">
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-[#2A1814]/60 px-3.5 py-1 text-xs font-bold text-amber-200 backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5 text-[#FBBF24]" />
-                Freshly Brewed Daily • Direct Order via Lalamove &amp; Billplz
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/50 bg-[#2A1814]/70 px-3 py-1 text-[11px] font-bold text-amber-200 backdrop-blur-sm sm:px-3.5 sm:text-xs">
+                <Sparkles className="h-3 w-3 shrink-0 text-[#FBBF24] sm:h-3.5 sm:w-3.5" />
+                <span>Direct Order · Lalamove &amp; Billplz</span>
               </span>
 
-              <h1 className="mt-3 text-3xl font-extrabold tracking-tight text-white sm:text-5xl">
+              <h1 className="mt-3 text-2xl font-extrabold tracking-tight text-white sm:text-5xl">
                 Welcome to{" "}
                 <span className="text-[#FBBF24]">{STORE_INFO.shortName}</span>
               </h1>
 
-              <p className="mt-2.5 max-w-xl text-xs font-medium leading-relaxed text-amber-50/90 sm:text-base">
-                Specialty coffee, matcha, cream crown drinks &amp; loaded western sides in Taman Merdeka, Melaka. Rated{" "}
+              <p className="mt-2 max-w-xl text-xs font-medium leading-relaxed text-amber-50/90 sm:mt-2.5 sm:text-base">
+                Specialty coffee, matcha, cream crown &amp; western sides in Taman Merdeka. Rated{" "}
                 <span className="font-bold text-[#FBBF24]">
                   {STORE_INFO.rating.toFixed(1)} ★ ({STORE_INFO.ratingCount})
                 </span>{" "}
-                on GrabFood — order direct with zero platform markup.
+                — order direct with zero markup.
               </p>
 
-              <div className="mt-5 flex flex-wrap items-center gap-3">
+              <div className="mt-4 flex flex-wrap items-center gap-2.5 sm:mt-5 sm:gap-3">
                 <a
                   href="#menu"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#F59E0B] px-5 py-2.5 text-sm font-extrabold text-white shadow-md transition hover:bg-amber-600 active:scale-95"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full bg-[#F59E0B] px-4 py-2 text-xs font-extrabold text-white shadow-md transition hover:bg-amber-600 active:scale-95 sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
                 >
                   Order Now
-                  <ArrowRight className="h-4 w-4" />
+                  <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
                 </a>
                 <button
                   type="button"
+                  disabled={!storeOpen}
                   onClick={() => {
                     const special = MENU_ITEMS.find(
                       (m) => m.id === "blackflorest-cafelatte"
                     );
                     if (special) addToCart(special, 1);
                   }}
-                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/15 px-5 py-2.5 text-sm font-bold text-white backdrop-blur-md transition hover:bg-white/25 active:scale-95"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-white/30 bg-white/15 px-4 py-2 text-xs font-bold text-white backdrop-blur-md transition hover:bg-white/25 active:scale-95 disabled:opacity-50 sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
                 >
-                  <Plus className="h-4 w-4 text-[#FBBF24]" />
-                  Blackflorest CafeLatte · RM 15.90
+                  <Plus className="h-3.5 w-3.5 text-[#FBBF24] sm:h-4 sm:w-4" />
+                  Blackflorest · RM 15.90
                 </button>
               </div>
             </div>
@@ -759,11 +779,12 @@ export default function Storefront() {
                   </div>
                   <button
                     type="button"
+                    disabled={!storeOpen}
                     onClick={() => addToCart(item, 1)}
-                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F59E0B] py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-amber-600 active:scale-95 sm:py-2.5 sm:text-sm"
+                    className="mt-2.5 flex w-full items-center justify-center gap-1.5 rounded-xl bg-[#F59E0B] py-2 text-xs font-extrabold text-white shadow-sm transition hover:bg-amber-600 active:scale-95 disabled:bg-stone-300 disabled:text-stone-600 sm:py-2.5 sm:text-sm"
                   >
                     <ShoppingBag className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-                    Add to Cart
+                    {storeOpen ? "Add to Cart" : "Store Closed"}
                   </button>
                 </div>
               </article>
