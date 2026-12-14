@@ -9,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock,
-  Coffee,
   Download,
   LocateFixed,
   MapPin,
@@ -488,9 +487,11 @@ export default function Storefront() {
       <header className="sticky top-0 z-30 min-h-[60px] border-b border-amber-200/80 bg-[#FFFDF5]/95 py-2 backdrop-blur-md">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-2 px-3 sm:gap-4 sm:px-6">
           <a href="#home" className="flex min-w-0 items-center gap-2.5 sm:gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#3E2723] text-[#FBBF24] shadow-sm sm:h-11 sm:w-11 sm:rounded-2xl">
-              <Coffee className="h-4 w-4 sm:h-5 sm:w-5" />
-            </div>
+            <img
+              src="/images/zellis-logo.png"
+              alt="Zellis Coffee"
+              className="h-10 w-10 shrink-0 rounded-full border border-amber-300/60 bg-black object-cover shadow-sm sm:h-11 sm:w-11"
+            />
             <div className="min-w-0">
               <span className="block truncate text-sm font-extrabold tracking-tight text-[#3E2723] sm:text-lg">
                 {STORE_INFO.shortName}

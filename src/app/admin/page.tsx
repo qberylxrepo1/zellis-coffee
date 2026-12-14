@@ -6,7 +6,6 @@ import {
   ArrowLeft,
   Bell,
   CheckCircle2,
-  Coffee,
   Edit3,
   Eye,
   EyeOff,
@@ -528,9 +527,11 @@ export default function AdminPage() {
       <header className="border-b border-amber-200 bg-white">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[#3E2723] text-[#FBBF24]">
-              <Coffee className="h-5 w-5" />
-            </div>
+            <img
+              src="/images/zellis-logo.png"
+              alt="Zellis Coffee"
+              className="h-10 w-10 shrink-0 rounded-full border border-amber-300/60 bg-black object-cover shadow-sm"
+            />
             <div>
               <h1 className="text-lg font-extrabold">Zellis Coffee Admin</h1>
               <p className="text-xs text-[#6D4C41]">
