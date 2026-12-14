@@ -550,6 +550,23 @@ export default function Storefront() {
         </div>
       </header>
 
+      {/* Mobile Install App Bar (below header) */}
+      <div className="border-b border-amber-200/70 bg-[#FEF3C7]/75 px-3 py-2 sm:hidden">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-2">
+          <span className="truncate text-xs font-bold text-[#3E2723]">
+            Get 1-tap ordering on your phone
+          </span>
+          <button
+            type="button"
+            onClick={handleInstallApp}
+            className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-[#3E2723] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-sm transition hover:bg-[#5D4037]"
+          >
+            <Download className="h-3.5 w-3.5 text-[#FBBF24]" />
+            <span>Install Zellis Coffee App</span>
+          </button>
+        </div>
+      </div>
+
       {/* Emergency Closed Store Banner */}
       {!storeOpen && (
         <div className="border-b border-red-200 bg-red-600 px-4 py-2.5 text-center text-xs font-bold text-white sm:text-sm">
